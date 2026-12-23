@@ -1,0 +1,72 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Stockfish Analyser API",
+    "version": "1.0.0",
+    "description": "A REST API for chess position analysis using Stockfish."
+  },
+  "paths": {
+    "/api/analyse": {
+      "post": {
+        "summary": "Analyse a chess position",
+        "tags": ["Analysis"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["fen", "depth", "variations", "searchStrength"],
+                "properties": {
+                  "fen": {
+                    "type": "string",
+                    "description": "Chess position in FEN format",
+                    "example": "r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 4 7"
+                  },
+                  "depth": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30,
+                    "example": 18
+                  },
+                  "variations": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "example": 3
+                  },
+                  "searchStrength": {
+                    "type": "string",
+                    "enum": [
+                      "quick",
+                      "light",
+                      "standard",
+                      "detailed",
+                      "deep",
+                      "extensive"
+                    ],
+                    "example": "standard"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Analysis successful"
+          },
+          "400": {
+            "description": "Invalid request parameters"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Analysis failed"
+          }
+        }
+      }
+    }
+  }
+}
