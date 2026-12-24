@@ -1,20 +1,31 @@
 # Stockfish Analyser API
 
-A Node.js REST API for analysing chess positions with a locally bundled Stockfish engine. Submit a position in FEN notation and receive a best-move recommendation and the engine's principal variations.
+A Node.js REST API for analysing chess positions with Stockfish. Submit a position in FEN notation and receive a best-move recommendation and the engine's principal variations.
 
 ## Requirements
 
 - Node.js 22 or newer
 - npm
-- A supported OS/architecture with its Stockfish binary present in `binaries/`
-
-The current engine selection supports Windows x64, Linux x64, Linux ARM64, Linux RISC-V 64-bit, macOS x64, and macOS ARM64. The matching executable must exist in `binaries/`.
+- Windows (x64 or ARM64), Linux (x64, ARM64, or RISC-V 64-bit), or macOS (x64 or ARM64)
+- Internet access to GitHub and `tar` available on your PATH during installation
 
 ## Setup
+
+**Stockfish installs automatically** when you install the project dependencies. You can skip manual engine setup.
 
 ```sh
 npm install
 ```
+
+npm runs `scripts/install-stockfish.js` as a `postinstall` hook. The script detects your operating system and CPU architecture, downloads the matching Stockfish 19 archive from the official GitHub release, and extracts the engine to `binaries/stockfish.exe` on Windows or `binaries/stockfish` on Linux and macOS.
+
+If you disabled npm install scripts or need to retry the download, run this command from the project root:
+
+```sh
+node scripts/install-stockfish.js
+```
+
+### Server configuration
 
 The server reads configuration from `process.env`. Set variables in your shell or deployment environment before starting the app:
 
@@ -32,9 +43,7 @@ Start the server with:
 npm start
 ```
 
-The start script uses Nodemon to launch `index.js`.
-
-> **Current startup issue:** `lib/analysis.js` assigns its export through `modules.exports` rather than Node's `module.exports`. As written, importing the analysis module throws a `ReferenceError`, so fix this typo before the API can start successfully.
+For development, use `npm run dev` to restart the server automatically with Nodemon. Once the server is running, open `/api-docs` to explore the API in Swagger UI.
 
 ## API
 
@@ -107,27 +116,32 @@ The `info` array contains the latest parsed information for each variation. `res
 | `429`  | Rate limit exceeded. The response is `{"error":"Too many analysis requests. Please try again later."}`. |
 | `500`  | The engine analysis failed. The response contains an `error` message.                                   |
 
-Analysis is rate-limited to 10 requests per minute per application process. CORS is currently configured to allow `http://localhost:3000` with credentials.
+Analysis is rate-limited to 10 requests per minute per application process. CORS is currently configured to allow all origins.
 
 ## Engine behavior and current limitations
 
 - The API currently uses **one shared Stockfish process** and places analysis requests in a FIFO queue. Requests are processed one at a time; there is no engine pool yet.
 - The engine process is restarted if it exits unexpectedly.
 - `ENGINE_THREADS` and `ENGINE_HASH` are read by the engine module, but `.env` is not loaded by the application. Verify the Stockfish UCI options and configuration when setting these values.
-- `swagger.json` contains the OpenAPI 3.0.3 specification. Swagger UI is installed as a dependency but is not currently mounted as an HTTP route.
 - No automated test suite is configured yet; the current `npm test` script is a placeholder that exits with an error.
 
-## Roadmap
+## Roadmap and ambitions
 
-### Future improvement: engine pooling
+The long-term goal is to help players review entire games and give developers a reliable analysis API for chess apps, training tools, and interactive boards.
 
-Engine pooling is a planned future enhancement, not an implemented feature. The current single-engine queue could be replaced with a configurable pool of Stockfish worker processes. A pool could assign each analysis to an idle worker, queue work when all workers are busy, and restart unhealthy workers. Pool size and per-engine thread/hash settings should be tuned together to avoid oversubscribing CPU and memory. Each worker will also need isolated UCI event handling so concurrent analyses cannot interfere with one another.
+- **Engine pooling** — Run several Stockfish workers so independent positions can be analysed in parallel. Queue requests when all workers are busy and tune each worker's thread count and hash size to fit the host's CPU and memory.
+- **Full-game review** — Accept a game in PGN format, compare each move with Stockfish's recommendation, and highlight turning points where the evaluation changed most.
+- **Live analysis** — Stream scores and candidate lines as the search deepens so players can explore a position while Stockfish is still thinking.
+- **Analysis caching** — Reuse results for repeated positions when the search settings and engine version match.
+- **Reliability** — Add automated tests for move parsing, request validation, and recovery after an engine crash.
 
 ## Project structure
 
 ```text
 .
-├── binaries/                  # Bundled Stockfish executables
+├── binaries/                  # Stockfish executable created during installation
+├── scripts/
+│   └── install-stockfish.js   # Downloads and installs Stockfish for the host
 ├── lib/
 │   ├── analysis.js            # Analysis queue and engine orchestration
 │   ├── engine.js              # Stockfish process and UCI communication
