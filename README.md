@@ -49,27 +49,26 @@ For development, use `npm run dev` to restart the server automatically with Node
 
 ### `POST /api/analyse`
 
-Analyse a chess position. Send a JSON request body with all four fields:
+Send a JSON object with `Content-Type: application/json`. The API requires `fen`, `depth`, and `variations`. Add `searchStrength` to limit the number of nodes Stockfish searches.
 
 | Field            | Type    | Requirements                                                             |
 | ---------------- | ------- | ------------------------------------------------------------------------ |
 | `fen`            | string  | Valid FEN notation; newline characters are not allowed.                  |
 | `depth`          | integer | From 1 to 30, inclusive.                                                 |
 | `variations`     | integer | From 1 to 5, inclusive. Controls Stockfish MultiPV.                      |
-| `searchStrength` | string  | One of `quick`, `light`, `standard`, `detailed`, `deep`, or `extensive`. |
+| `searchStrength` | string  | Optional. Use a lowercase preset from the table below.                   |
 
-Example request:
+Example request using only the depth limit:
 
 ```json
 {
   "fen": "r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 4 7",
-  "depth": 18,
-  "variations": 3,
-  "searchStrength": "standard"
+  "depth": 10,
+  "variations": 1
 }
 ```
 
-`searchStrength` selects a node limit in addition to the requested depth:
+Omitting `searchStrength` sets no node limit. If you add `"searchStrength": "quick"`, Stockfish can finish before depth 10 if it reaches 100,000 nodes first. Sending `null`, an empty string, or an unknown preset returns HTTP 400.
 
 | Strength    | Node limit |
 | ----------- | ---------: |
@@ -80,32 +79,35 @@ Example request:
 | `deep`      | 10,000,000 |
 | `extensive` | 50,000,000 |
 
-Successful responses have this general shape (values are illustrative):
+Example response for the position above (results can vary between searches):
 
 ```json
 {
   "moveRecommendation": {
-    "bestMove": "e2e4",
-    "ponder": null
+    "bestMove": "h2h3",
+    "ponder": "c6a5"
   },
   "info": [
     {
       "multipv": 1,
-      "depth": 18,
+      "depth": 10,
+      "seldepth": 15,
+      "nodes": 18067,
+      "nps": 785521,
       "scoreType": "cp",
-      "score": 25,
-      "pv": ["e2e4", "e7e5"],
+      "score": 17,
+      "pv": ["h2h3", "c6a5"],
       "resultPrediction": {
-        "win": 0,
-        "draw": 0,
-        "lose": 0
+        "win": 35,
+        "draw": 956,
+        "lose": 9
       }
     }
   ]
 }
 ```
 
-The `info` array contains the latest parsed information for each variation. `resultPrediction` is included when Stockfish provides WDL data.
+`moveRecommendation.ponder` is the expected reply or `null` when Stockfish omits it. The `info` array contains the latest parsed evaluation for each variation. `scoreType` identifies a score in centipawns (`cp`) or a mate distance (`mate`). When Stockfish provides win, draw, and loss estimates, `resultPrediction` reports them per 1,000 games.
 
 ### Errors and limits
 
@@ -116,7 +118,7 @@ The `info` array contains the latest parsed information for each variation. `res
 | `429`  | Rate limit exceeded. The response is `{"error":"Too many analysis requests. Please try again later."}`. |
 | `500`  | The engine analysis failed. The response contains an `error` message.                                   |
 
-Analysis is rate-limited to 10 requests per minute per application process. CORS is currently configured to allow all origins.
+Each application process allows 10 analysis requests per minute per client IP. CORS is currently configured to allow all origins.
 
 ## Engine behavior and current limitations
 

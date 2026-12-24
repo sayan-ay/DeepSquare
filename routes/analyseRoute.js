@@ -17,7 +17,7 @@ const searchStrengths = {
 };
 
 router.post("/analyse", analysisLimiter, async (req, res) => {
-  const { fen, depth, variations, searchStrength } = req.body;
+  const { fen, depth, variations, searchStrength } = req.body ?? {};
 
   if (typeof fen !== "string" || /[\r\n]/.test(fen)) {
     return res.status(400).json({
@@ -43,13 +43,20 @@ router.post("/analyse", analysisLimiter, async (req, res) => {
     });
   }
 
-  if (!Object.hasOwn(searchStrengths, searchStrength)) {
-    return res.status(400).json({
-      error: "Invalid search strength",
-    });
-  }
+  let nodes;
 
-  const nodes = searchStrengths[searchStrength];
+  if (searchStrength !== undefined) {
+    if (
+      typeof searchStrength !== "string" ||
+      !Object.hasOwn(searchStrengths, searchStrength)
+    ) {
+      return res.status(400).json({
+        error: "Invalid search strength",
+      });
+    }
+
+    nodes = searchStrengths[searchStrength];
+  }
 
   try {
     const { lastInfo, bestMove } = await Analyse(fen, depth, variations, nodes);

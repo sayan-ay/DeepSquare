@@ -16,27 +16,31 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["fen", "depth", "variations", "searchStrength"],
+                "required": ["fen", "depth", "variations"],
                 "properties": {
                   "fen": {
                     "type": "string",
-                    "description": "Chess position in FEN format",
+                    "description": "Valid single-line FEN string.",
+                    "pattern": "^[^\\r\\n]+$",
                     "example": "r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 4 7"
                   },
                   "depth": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 30,
-                    "example": 18
+                    "description": "Maximum search depth in plies.",
+                    "example": 10
                   },
                   "variations": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5,
-                    "example": 3
+                    "description": "Number of candidate lines to request from Stockfish (MultiPV).",
+                    "example": 1
                   },
                   "searchStrength": {
                     "type": "string",
+                    "description": "Omit for a depth-only search. A preset adds a node limit that can end the search early. The limits are quick (100,000), light (500,000), standard (1,000,000), detailed (5,000,000), deep (10,000,000) and extensive (50,000,000).",
                     "enum": [
                       "quick",
                       "light",
@@ -48,23 +52,125 @@
                     "example": "standard"
                   }
                 }
+              },
+              "examples": {
+                "depthOnly": {
+                  "summary": "Search by depth alone",
+                  "value": {
+                    "fen": "r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 4 7",
+                    "depth": 10,
+                    "variations": 1
+                  }
+                },
+                "nodeLimit": {
+                  "summary": "Search up to depth 18 or 100,000 nodes",
+                  "value": {
+                    "fen": "r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 4 7",
+                    "depth": 18,
+                    "variations": 3,
+                    "searchStrength": "quick"
+                  }
+                }
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Analysis successful"
+            "description": "Analysis completed. The example shows a depth-only search.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["moveRecommendation", "info"],
+                  "properties": {
+                    "moveRecommendation": {
+                      "type": "object",
+                      "required": ["bestMove", "ponder"],
+                      "properties": {
+                        "bestMove": { "type": "string", "example": "h2h3" },
+                        "ponder": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Expected reply, or null if unavailable.",
+                          "example": "c6a5"
+                        }
+                      }
+                    },
+                    "info": {
+                      "type": "array",
+                      "description": "Latest parsed evaluation for each variation.",
+                      "items": { "$ref": "#/components/schemas/Variation" }
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
-            "description": "Invalid request parameters"
+            "description": "Missing body, invalid FEN, depth or variation count, or an invalid searchStrength such as null or an unknown preset.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" },
+                "example": { "error": "Invalid search strength" }
+              }
+            }
           },
           "429": {
-            "description": "Rate limit exceeded"
+            "description": "Exceeded 10 requests per minute per client IP on this application process.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" },
+                "example": { "error": "Too many analysis requests. Please try again later." }
+              }
+            }
           },
           "500": {
-            "description": "Analysis failed"
+            "description": "Engine unavailable or analysis failed.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" },
+                "example": { "error": "No running engine currently" }
+              }
+            }
           }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Variation": {
+        "type": "object",
+        "properties": {
+          "multipv": { "type": "integer", "example": 1 },
+          "depth": { "type": "integer", "example": 10 },
+          "seldepth": { "type": "integer", "example": 15 },
+          "nodes": { "type": "integer", "example": 18067 },
+          "nps": { "type": "integer", "description": "Nodes per second.", "example": 785521 },
+          "scoreType": { "type": "string", "enum": ["cp", "mate"], "example": "cp" },
+          "score": { "type": "integer", "description": "Centipawns (cp) or mate distance (mate).", "example": 17 },
+          "pv": {
+            "type": "array",
+            "items": { "type": "string" },
+            "example": ["h2h3", "c6a5"]
+          },
+          "resultPrediction": {
+            "type": "object",
+            "description": "Estimated outcomes per 1,000 games, when Stockfish reports WDL data.",
+            "properties": {
+              "win": { "type": "integer", "example": 35 },
+              "draw": { "type": "integer", "example": 956 },
+              "lose": { "type": "integer", "example": 9 }
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": { "type": "string" }
         }
       }
     }
