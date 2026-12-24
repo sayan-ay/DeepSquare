@@ -31,13 +31,19 @@ router.post("/analyse", analysisLimiter, async (req, res) => {
     return res.status(400).json({ error: validationResult.error });
   }
 
-  if (!Number.isInteger(depth) || depth < 1 || depth > 30) {
+  if (
+    depth !== undefined &&
+    (!Number.isInteger(depth) || depth < 1 || depth > 30)
+  ) {
     return res.status(400).json({
       error: "Depth must be an integer between 1 and 30",
     });
   }
 
-  if (!Number.isInteger(variations) || variations < 1 || variations > 5) {
+  if (
+    variations !== undefined &&
+    (!Number.isInteger(variations) || variations < 1 || variations > 5)
+  ) {
     return res.status(400).json({
       error: "Variations must be an integer between 1 and 5",
     });
